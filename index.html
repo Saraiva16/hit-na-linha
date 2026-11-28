@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#120c2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Hit na Linha</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+:root{--bg:#120c2b;--bg2:#1d1442;--fg:#f5f1ff;--mut:#b3a9d9;--acc:#ff3d7f;--acc2:#21d4fd;--ok:#2ee59d;--bad:#ff5468;--gold:#ffc542}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:radial-gradient(120% 70% at 50% 0%,#2c1b6b 0%,var(--bg) 65%) fixed var(--bg);color:var(--fg);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{max-width:520px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 14px calc(150px + env(safe-area-inset-bottom))}
+.logo{font-size:36px;font-weight:900;letter-spacing:-1px;margin:22px 0 4px;text-align:center}
+.logo span{background:linear-gradient(90deg,var(--acc),var(--gold),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.panel{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:14px;margin:12px 0}
+.panel.host{border-color:rgba(255,197,66,.4)}
+.panel h3{margin:0 0 8px;font-size:13px;color:var(--gold);text-transform:uppercase;letter-spacing:1px}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:14px 16px;font:inherit;font-weight:800;color:#fff;background:var(--acc);margin:8px 0;cursor:pointer}
+.btn.sec{background:rgba(255,255,255,.13)}.btn.ok{background:var(--ok);color:#05281a}.btn.gold{background:var(--gold);color:#392700}.btn.blue{background:var(--acc2);color:#022634}
+.btn.sm{display:inline-block;width:auto;padding:9px 13px;margin:4px 4px 4px 0;font-size:14px;font-weight:700}
+.btn:disabled{opacity:.35}
+.lnk{background:none;border:0;color:var(--acc2);font:inherit;text-decoration:underline;padding:0 4px;cursor:pointer}
+.ib{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:10px;width:38px;height:38px;font-size:16px;cursor:pointer}
+.ib:disabled{opacity:.25}
+input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.28);color:var(--fg);font:inherit;margin:6px 0}
+.code{font-size:46px;font-weight:900;letter-spacing:10px;text-align:center}
+.mut{color:var(--mut);font-size:14px}
+.c{text-align:center}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.p{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.p .n{flex:1;font-weight:700}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:0 0 auto}.dot.off{background:#555}
+.score{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}.score::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;background:rgba(255,255,255,.08);border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap;border:2px solid transparent}
+.chip.act{border-color:var(--gold);background:rgba(255,197,66,.12)}.chip b{font-size:15px}
+.banner{font-size:22px;font-weight:900;text-align:center;margin:10px 0 2px}
+.sub{text-align:center;color:var(--mut);font-size:14px;margin:0 0 8px}
+.mys{margin:12px auto;width:132px;height:132px;border-radius:26px;padding:7px;background:conic-gradient(var(--acc),var(--gold),var(--acc2),var(--acc));animation:hue 5s linear infinite;box-shadow:0 10px 40px rgba(255,61,127,.35)}
+.mys>div{width:100%;height:100%;border-radius:20px;background:var(--bg2);display:grid;place-items:center;font-size:52px}
+@keyframes hue{to{filter:hue-rotate(360deg)}}
+.card{border-radius:14px;padding:10px 14px;background:hsl(var(--h) 65% 42%);color:#fff;display:flex;align-items:center;gap:12px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.card .yr{font-size:26px;font-weight:900;min-width:64px}.card .ti{font-weight:800}.card .ar{font-size:13px;opacity:.9}
+.card.win{outline:3px solid var(--ok);animation:pop .6s}
+.card.miss{background:rgba(255,84,104,.12);border:2px dashed var(--bad);box-shadow:none}
+.card.big{padding:16px 18px}.card.big .yr{font-size:36px}
+.slot{display:block;width:100%;margin:6px 0;padding:10px;border-radius:12px;border:2px dashed rgba(255,255,255,.28);background:transparent;color:var(--mut);font:inherit;font-size:14px;text-align:center}
+button.slot{cursor:pointer}
+.slot.sel{border-style:solid;border-color:var(--gold);color:var(--gold);background:rgba(255,197,66,.12);font-weight:800}
+.slot.mark{border-style:solid;border-color:var(--acc2);color:var(--acc2)}
+.gap{height:8px}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:18px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(12,7,30,.96) 28%);z-index:5}
+.bar .in{max-width:520px;margin:0 auto}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:rgba(0,0,0,.85);color:#fff;padding:11px 16px;border-radius:12px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9;max-width:92%;text-align:center}
+#toast.on{opacity:1}
+.qr{display:block;margin:10px auto;width:190px;image-rendering:pixelated;border-radius:12px;background:#fff;padding:6px}
+details summary{cursor:pointer;font-weight:800}
+.spin{width:36px;height:36px;border:4px solid rgba(255,255,255,.2);border-top-color:var(--acc);border-radius:50%;margin:60px auto 14px;animation:rot 1s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}@keyframes pop{50%{transform:scale(1.05)}}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:12px;border:2px solid transparent;background:rgba(255,255,255,.05);margin:6px 0;width:100%;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.opt.on{border-color:var(--acc2)}
+.res{font-size:24px;font-weight:900;text-align:center;margin:10px 0}
+code{background:rgba(0,0,0,.4);padding:3px 6px;border-radius:6px;word-break:break-all;font-size:13px;display:inline-block;margin:4px 0}
+.step{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
+.step b{min-width:28px;text-align:center;font-size:18px}
+ol{padding-left:20px}ol li{margin:6px 0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<script>
+'use strict';
+/* =================== BARALHO (ano original de lançamento) =================== */
+const RAW = [
+// ---- Internacional ----
+["Rock Around the Clock","Bill Haley & His Comets",1954],["Heartbreak Hotel","Elvis Presley",1956],["Johnny B. Goode","Chuck Berry",1958],["La Bamba","Ritchie Valens",1958],
+["Stand by Me","Ben E. King",1961],["Can't Help Falling in Love","Elvis Presley",1961],["I Want to Hold Your Hand","The Beatles",1963],["Twist and Shout","The Beatles",1963],
+["(I Can't Get No) Satisfaction","The Rolling Stones",1965],["Yesterday","The Beatles",1965],["California Dreamin'","The Mamas & The Papas",1965],["Good Vibrations","The Beach Boys",1966],
+["Respect","Aretha Franklin",1967],["Light My Fire","The Doors",1967],["What a Wonderful World","Louis Armstrong",1967],["Hey Jude","The Beatles",1968],
+["(Sittin' On) The Dock of the Bay","Otis Redding",1968],["Come Together","The Beatles",1969],["Bad Moon Rising","Creedence Clearwater Revival",1969],["Space Oddity","David Bowie",1969],
+["Let It Be","The Beatles",1970],["Bridge over Troubled Water","Simon & Garfunkel",1970],["Oye Como Va","Santana",1970],["Imagine","John Lennon",1971],
+["Stairway to Heaven","Led Zeppelin",1971],["American Pie","Don McLean",1971],["Superstition","Stevie Wonder",1972],["Waterloo","ABBA",1974],
+["Bohemian Rhapsody","Queen",1975],["Wish You Were Here","Pink Floyd",1975],["Mamma Mia","ABBA",1975],["Dancing Queen","ABBA",1976],
+["Hotel California","Eagles",1976],["Stayin' Alive","Bee Gees",1977],["We Will Rock You","Queen",1977],["Dreams","Fleetwood Mac",1977],
+["Heroes","David Bowie",1977],["September","Earth, Wind & Fire",1978],["Le Freak","Chic",1978],["I Will Survive","Gloria Gaynor",1978],
+["Y.M.C.A.","Village People",1978],["Don't Stop 'Til You Get Enough","Michael Jackson",1979],["Another Brick in the Wall, Pt. 2","Pink Floyd",1979],["Highway to Hell","AC/DC",1979],
+["Another One Bites the Dust","Queen",1980],["Back in Black","AC/DC",1980],["Call Me","Blondie",1980],["Don't Stop Believin'","Journey",1981],
+["Under Pressure","Queen & David Bowie",1981],["Africa","Toto",1982],["Eye of the Tiger","Survivor",1982],["Sweet Dreams (Are Made of This)","Eurythmics",1983],
+["Every Breath You Take","The Police",1983],["Girls Just Want to Have Fun","Cyndi Lauper",1983],["Total Eclipse of the Heart","Bonnie Tyler",1983],["Like a Virgin","Madonna",1984],
+["Wake Me Up Before You Go-Go","Wham!",1984],["Purple Rain","Prince",1984],["Born in the U.S.A.","Bruce Springsteen",1984],["Take On Me","a-ha",1985],
+["Livin' on a Prayer","Bon Jovi",1986],["Sweet Child O' Mine","Guns N' Roses",1987],["Never Gonna Give You Up","Rick Astley",1987],["With or Without You","U2",1987],
+["Like a Prayer","Madonna",1989],["Nothing Compares 2 U","Sinéad O'Connor",1990],["Vogue","Madonna",1990],["Ice Ice Baby","Vanilla Ice",1990],
+["Thunderstruck","AC/DC",1990],["Smells Like Teen Spirit","Nirvana",1991],["Losing My Religion","R.E.M.",1991],["Enter Sandman","Metallica",1991],
+["I Will Always Love You","Whitney Houston",1992],["Creep","Radiohead",1992],["What Is Love","Haddaway",1993],["Zombie","The Cranberries",1994],
+["Black Hole Sun","Soundgarden",1994],["Wonderwall","Oasis",1995],["Gangsta's Paradise","Coolio",1995],["Wannabe","Spice Girls",1996],
+["Killing Me Softly with His Song","Fugees",1996],["Barbie Girl","Aqua",1997],["My Heart Will Go On","Céline Dion",1997],["Bitter Sweet Symphony","The Verve",1997],
+["Torn","Natalie Imbruglia",1997],["...Baby One More Time","Britney Spears",1998],["Believe","Cher",1998],["Livin' la Vida Loca","Ricky Martin",1999],
+["No Scrubs","TLC",1999],["Oops!... I Did It Again","Britney Spears",2000],["It Wasn't Me","Shaggy",2000],["In the End","Linkin Park",2000],
+["Clocks","Coldplay",2002],["Lose Yourself","Eminem",2002],["Crazy in Love","Beyoncé",2003],["Hey Ya!","OutKast",2003],
+["Seven Nation Army","The White Stripes",2003],["Mr. Brightside","The Killers",2004],["Yeah!","Usher",2004],["Gasolina","Daddy Yankee",2004],
+["Hips Don't Lie","Shakira",2006],["Crazy","Gnarls Barkley",2006],["Rehab","Amy Winehouse",2006],["Umbrella","Rihanna",2007],
+["Valerie","Mark Ronson ft. Amy Winehouse",2007],["Viva la Vida","Coldplay",2008],["Poker Face","Lady Gaga",2008],["Just Dance","Lady Gaga",2008],
+["Single Ladies (Put a Ring on It)","Beyoncé",2008],["I Gotta Feeling","The Black Eyed Peas",2009],["Bad Romance","Lady Gaga",2009],["Waka Waka (This Time for Africa)","Shakira",2010],
+["Rolling in the Deep","Adele",2010],["Firework","Katy Perry",2010],["Someone Like You","Adele",2011],["Party Rock Anthem","LMFAO",2011],
+["Somebody That I Used to Know","Gotye",2011],["Titanium","David Guetta ft. Sia",2011],["Gangnam Style","PSY",2012],["Get Lucky","Daft Punk",2013],
+["Happy","Pharrell Williams",2013],["Wake Me Up","Avicii",2013],["Royals","Lorde",2013],["Shake It Off","Taylor Swift",2014],
+["Uptown Funk","Mark Ronson ft. Bruno Mars",2014],["Thinking Out Loud","Ed Sheeran",2014],["Bailando","Enrique Iglesias",2014],["Hello","Adele",2015],
+["Can't Stop the Feeling!","Justin Timberlake",2016],["Despacito","Luis Fonsi ft. Daddy Yankee",2017],["Shape of You","Ed Sheeran",2017],["Mi Gente","J Balvin & Willy William",2017],
+["Bad Guy","Billie Eilish",2019],["Blinding Lights","The Weeknd",2019],["Dance Monkey","Tones and I",2019],["Tusa","Karol G & Nicki Minaj",2019],
+["Levitating","Dua Lipa",2020],["Dákiti","Bad Bunny & Jhay Cortez",2020],["Drivers License","Olivia Rodrigo",2021],["As It Was","Harry Styles",2022],
+["Flowers","Miley Cyrus",2023],["Espresso","Sabrina Carpenter",2024],["Die With A Smile","Lady Gaga & Bruno Mars",2024],["APT.","ROSÉ & Bruno Mars",2024],
+// ---- Nacional ----
+["Asa Branca","Luiz Gonzaga",1947],["Mas Que Nada","Jorge Ben",1963],["Garota de Ipanema","Stan Getz & João Gilberto",1964],["Trem das Onze","Demônios da Garoa",1964],
+["Quero Que Vá Tudo pro Inferno","Roberto Carlos",1965],["Como É Grande o Meu Amor por Você","Roberto Carlos",1967],["Travessia","Milton Nascimento",1967],["Panis et Circenses","Os Mutantes",1968],
+["Aquele Abraço","Gilberto Gil",1969],["País Tropical","Jorge Ben",1969],["Ando Meio Desligado","Os Mutantes",1970],["Construção","Chico Buarque",1971],
+["Detalhes","Roberto Carlos",1971],["Taj Mahal","Jorge Ben",1972],["Metamorfose Ambulante","Raul Seixas",1973],["Águas de Março","Elis Regina & Tom Jobim",1974],
+["Gita","Raul Seixas",1974],["Ovelha Negra","Rita Lee",1975],["Como Nossos Pais","Elis Regina",1976],["Maluco Beleza","Raul Seixas",1977],
+["Leãozinho","Caetano Veloso",1977],["Sampa","Caetano Veloso",1978],["Cálice","Chico Buarque & Milton Nascimento",1978],["Mania de Você","Rita Lee",1979],
+["O Bêbado e a Equilibrista","Elis Regina",1979],["Lança Perfume","Rita Lee",1980],["Fio de Cabelo","Chitãozinho & Xororó",1982],["Andar com Fé","Gilberto Gil",1982],
+["Tempos Modernos","Lulu Santos",1982],["Sina","Djavan",1982],["Você Não Soube Me Amar","Blitz",1982],["Morena Tropicana","Alceu Valença",1982],
+["Como uma Onda","Lulu Santos",1983],["Menina Veneno","Ritchie",1983],["Pro Dia Nascer Feliz","Barão Vermelho",1983],["Anunciação","Alceu Valença",1983],
+["Bete Balanço","Barão Vermelho",1984],["Sonífera Ilha","Titãs",1984],["Óculos","Os Paralamas do Sucesso",1984],["Meu Erro","Os Paralamas do Sucesso",1984],
+["Vamos Fugir","Gilberto Gil",1984],["Exagerado","Cazuza",1985],["Será","Legião Urbana",1985],["Ainda É Cedo","Legião Urbana",1985],
+["Primeiros Erros (Chove)","Kiko Zambianchi",1985],["Ciúme","Ultraje a Rigor",1985],["Tempo Perdido","Legião Urbana",1986],["Eduardo e Mônica","Legião Urbana",1986],
+["Alagados","Os Paralamas do Sucesso",1986],["Faroeste Caboclo","Legião Urbana",1987],["Ideologia","Cazuza",1988],["O Tempo Não Para","Cazuza",1988],
+["Pais e Filhos","Legião Urbana",1989],["Lanterna dos Afogados","Os Paralamas do Sucesso",1989],["Flores","Titãs",1989],["Oceano","Djavan",1989],
+["Chorando Se Foi (Lambada)","Kaoma",1989],["Evidências","Chitãozinho & Xororó",1990],["É o Amor","Zezé Di Camargo & Luciano",1991],["Malandragem","Cássia Eller",1994],
+["Pelados em Santos","Mamonas Assassinas",1995],["Vira-Vira","Mamonas Assassinas",1995],["Rap da Felicidade","Cidinho & Doca",1995],["Garota Nacional","Skank",1996],
+["Pescador de Ilusões","O Rappa",1996],["Proibida pra Mim (Grazon)","Charlie Brown Jr.",1997],["Anna Júlia","Los Hermanos",1999],["Mulher de Fases","Raimundos",1999],
+["Zóio de Lula","Charlie Brown Jr.",1999],["O Segundo Sol","Cássia Eller",1999],["Amor I Love You","Marisa Monte",2000],["Epitáfio","Titãs",2001],
+["Velha Infância","Tribalistas",2002],["Já Sei Namorar","Tribalistas",2002],["Deixa a Vida Me Levar","Zeca Pagodinho",2002],["Admirável Chip Novo","Pitty",2003],
+["Sorte Grande","Ivete Sangalo",2003],["Tô Nem Aí","Luka",2003],["Vou Deixar","Skank",2003],["Ai, Ai, Ai...","Vanessa da Mata",2004],
+["Céu Azul","Charlie Brown Jr.",2005],["Boa Sorte / Good Luck","Vanessa da Mata & Ben Harper",2007],["Ainda Gosto Dela","Skank",2008],["Me Adora","Pitty",2009],
+["Só os Loucos Sabem","Charlie Brown Jr.",2009],["Ai Se Eu Te Pego","Michel Teló",2011],["Ainda Bem","Marisa Monte",2011],["Camaro Amarelo","Munhoz & Mariano",2012],
+["Esse Cara Sou Eu","Roberto Carlos",2012],["Show das Poderosas","Anitta",2013],["Baile de Favela","MC João",2015],["Infiel","Marília Mendonça",2016],
+["Hear Me Now","Alok, Bruno Martini & Zeeba",2016],["Vai Malandra","Anitta",2017],["Bum Bum Tam Tam","MC Fioti",2017],["Todo Mundo Vai Sofrer","Marília Mendonça",2019],
+["Envolver","Anitta",2021],["Zona de Perigo","Léo Santana",2023]
+];
+const DECK = RAW.map(([t,a,y]) => ({t,a,y}));
+
+/* =================== UTIL =================== */
+const $app = document.getElementById('app');
+const LS = {
+  get(k,d){ try{ const v=localStorage.getItem('hnl_'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem('hnl_'+k, JSON.stringify(v)); }catch(e){} },
+  del(k){ try{ localStorage.removeItem('hnl_'+k); }catch(e){} }
+};
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4);
+const myPid = LS.get('pid','') || (()=>{ const p=uid(); LS.set('pid',p); return p; })();
+const PEER_PREFIX = 'hitnalinha-v1-';
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function slotOk(tl, slot, y){ const prev=tl[slot-1], next=tl[slot]; return (!prev || prev.y<=y) && (!next || y<=next.y); }
+function insertSorted(tl, card){ let i=0; while(i<tl.length && tl[i].y<=card.y) i++; tl.splice(i,0,card); return i; }
+function genCode(){ const L='ABCDEFGHJKLMNPQRSTUVWXYZ'; let s=''; for(let i=0;i<4;i++) s+=L[Math.floor(Math.random()*L.length)]; return s; }
+function baseUrl(){ return location.origin + location.pathname; }
+function joinUrl(code){ return baseUrl() + '?sala=' + encodeURIComponent(code); }
+let toastT=0;
+function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'), 3200); }
+let rsT=0;
+function renderSoon(){ if(rsT) return; rsT=setTimeout(()=>{ rsT=0; render(); }, 30); }
+let wake=null;
+async function keepAwake(){ try{ if(navigator.wakeLock && (!wake || wake.released)) wake = await navigator.wakeLock.request('screen'); }catch(e){} }
+
+/* =================== ESTADO =================== */
+let role = null;          // 'host' | 'player'
+let S = null;             // estado público (o que todos veem)
+let G = null;             // estado completo (só no anfitrião)
+let CUSTOM = LS.get('spCustom', []);
+const ui = { sel:null, key:'', mine:false, net:'' };
+
+/* =================== MOTOR DO JOGO (anfitrião) =================== */
+function newGame(code, hostName){
+  G = { code, phase:'lobby', settings:{target:10,tokens:2,deck:'padrao'},
+        players:[{id:myPid,name:hostName,tokens:0,timeline:[]}],
+        turn:0, cur:null, deck:[], winner:null, seq:0, n:0 };
+}
+function freshDeck(){
+  const src = G.settings.deck==='custom' ? CUSTOM : G.settings.deck==='mix' ? DECK.concat(CUSTOM) : DECK;
+  const used = new Set(G.players.flatMap(p => p.timeline.map(c => (c.t+'|'+c.a).toLowerCase())));
+  const seen = new Set();
+  return shuffle(src.filter(c => { const k=(c.t+'|'+c.a).toLowerCase(); if(used.has(k)||seen.has(k)) return false; seen.add(k); return true; }).map(c => ({...c})));
+}
+function draw(){
+  if(!G.deck.length) G.deck = freshDeck();
+  if(!G.deck.length) return null;
+  const c = G.deck.pop(); c.k = uid(); return c;
+}
+function beginTurn(){
+  const card = draw();
+  G.n++;
+  G.cur = { card, slot:null, steals:{}, result:null, nameBonus:false, n:G.n };
+  if(!card){ endByDeck(); return; }
+  G.phase = 'turn';
+  if(role==='host') AU.prepare(card, LS.get('autoplay', true));
+}
+function newCard(){
+  const card = draw();
+  if(!card){ endByDeck(); return commit(); }
+  G.n++;
+  Object.assign(G.cur, { card, slot:null, steals:{}, n:G.n });
+  if(role==='host') AU.prepare(card, LS.get('autoplay', true));
+  return commit();
+}
+function endByDeck(){
+  let best=null; for(const p of G.players) if(!best || p.timeline.length>best.timeline.length) best=p;
+  G.phase='over'; G.winner = best ? best.id : null;
+}
+function startGame(){
+  G.deck = [];
+  G.players.forEach(p => { p.tokens = G.settings.tokens; p.timeline = []; });
+  G.deck = freshDeck();
+  G.players.forEach(p => { const c = draw(); if(c) p.timeline = [c]; });
+  G.turn = 0; G.winner = null;
+  beginTurn();
+}
+function doReveal(){
+  const act = G.players[G.turn], cur = G.cur, y = cur.card.y;
+  if(cur.slot!=null && slotOk(act.timeline, cur.slot, y)){
+    act.timeline.splice(cur.slot, 0, cur.card);
+    cur.result = { winner:act.id, how:'acertou' };
+  } else {
+    cur.result = { winner:null, how:'errou' };
+    const n = G.players.length;
+    for(let i=1;i<n;i++){
+      const p = G.players[(G.turn+i)%n], s = cur.steals[p.id];
+      if(s!=null && slotOk(act.timeline, s, y)){ insertSorted(p.timeline, cur.card); cur.result = { winner:p.id, how:'roubou' }; break; }
+    }
+  }
+  G.phase = 'reveal';
+}
+function handle(pid, m){
+  if(!G || !m || typeof m!=='object') return;
+  const isHost = pid===myPid;
+  const me = G.players.find(p => p.id===pid);
+  const act = G.players[G.turn];
+  switch(m.k){
+    case 'hello': {
+      const name = String(m.name||'').trim().slice(0,20) || 'Jogador';
+      if(me) me.name = name;
+      else if(G.phase==='lobby') G.players.push({id:pid,name,tokens:0,timeline:[]});
+      return commit();
+    }
+    case 'place': {
+      if(G.phase!=='turn' || !act || act.id!==pid) return 'Não é sua vez';
+      const s = Math.floor(+m.slot);
+      if(!(s>=0 && s<=act.timeline.length)) return 'Posição inválida';
+      G.cur.slot = s;
+      if(G.players.some(p => p.id!==act.id && p.tokens>0)) G.phase='steal'; else doReveal();
+      return commit();
+    }
+    case 'steal': {
+      if(G.phase!=='steal') return 'Fora do tempo de roubo';
+      if(!me || me.id===act.id) return 'Você não pode roubar a própria carta';
+      if(me.tokens<1) return 'Você não tem fichas';
+      if(G.cur.steals[pid]!=null) return 'Você já apostou';
+      const s = Math.floor(+m.slot);
+      if(!(s>=0 && s<=act.timeline.length) || s===G.cur.slot || Object.values(G.cur.steals).includes(s)) return 'Essa posição já está ocupada';
+      me.tokens--; G.cur.steals[pid] = s;
+      return commit();
+    }
+    case 'skip': {
+      if(G.phase!=='turn' || !act || act.id!==pid) return 'Não é sua vez';
+      if(act.tokens<1) return 'Você não tem fichas';
+      act.tokens--; return newCard();
+    }
+  }
+  if(!isHost) return 'Só o anfitrião pode fazer isso';
+  switch(m.k){
+    case 'swap': if(G.phase!=='turn') return; return newCard();
+    case 'reveal':
+      if(G.phase!=='turn' && G.phase!=='steal') return;
+      if(G.cur.slot==null) return 'O jogador ainda não cravou';
+      doReveal(); return commit();
+    case 'bonus':
+      if(G.phase!=='reveal' || G.cur.nameBonus) return;
+      act.tokens = Math.min(5, act.tokens+1); G.cur.nameBonus = true; return commit();
+    case 'next': {
+      if(G.phase!=='reveal') return;
+      const w = G.players.find(p => p.timeline.length >= G.settings.target);
+      if(w){ G.phase='over'; G.winner=w.id; AU.stop(); return commit(); }
+      G.turn = (G.turn+1) % G.players.length; beginTurn(); return commit();
+    }
+    case 'skipTurn':
+      if(G.phase!=='turn' && G.phase!=='steal') return;
+      if(G.cur && G.cur.card) G.deck.unshift(G.cur.card);
+      G.turn = (G.turn+1) % G.players.length; beginTurn(); return commit();
+    case 'move': {
+      if(G.phase!=='lobby') return;
+      const i = G.players.findIndex(p => p.id===m.id), j = i + (+m.d);
+      if(i<0 || j<0 || j>=G.players.length) return;
+      [G.players[i], G.players[j]] = [G.players[j], G.players[i]]; return commit();
+    }
+    case 'shuffle': if(G.phase!=='lobby') return; shuffle(G.players); return commit();
+    case 'kick': {
+      if(m.id===myPid) return;
+      const i = G.players.findIndex(p => p.id===m.id); if(i<0) return;
+      G.players.splice(i,1);
+      if(G.phase==='turn' || G.phase==='steal' || G.phase==='reveal'){
+        if(i<G.turn) G.turn--;
+        else if(i===G.turn){ if(G.turn>=G.players.length) G.turn=0; if(G.cur && G.cur.card && G.phase!=='reveal') G.deck.unshift(G.cur.card); beginTurn(); }
+      }
+      return commit();
+    }
+    case 'set': {
+      if(G.phase!=='lobby') return;
+      const st = G.settings;
+      if(m.key==='target') st.target = Math.max(3, Math.min(20, st.target + (+m.d||0)));
+      if(m.key==='tokens') st.tokens = Math.max(0, Math.min(5, st.tokens + (+m.d||0)));
+      if(m.key==='deck' && ['padrao','custom','mix'].includes(m.v)){ if(m.v!=='padrao' && !CUSTOM.length) return 'Importe uma playlist primeiro'; st.deck = m.v; }
+      return commit();
+    }
+    case 'start':
+      if(G.phase!=='lobby') return;
+      startGame(); return commit();
+    case 'lobby':
+      G.phase='lobby'; G.cur=null; G.winner=null; G.deck=[];
+      G.players.forEach(p => { p.timeline=[]; p.tokens=0; });
+      AU.stop(); return commit();
+  }
+}
+
+/* =================== REDE (PeerJS / WebRTC) =================== */
+let peer = null, conn = null, joinCode = '', myName = '', lastMsg = 0;
+const conns = new Map();   // anfitrião: pid -> conexão
+const seen = new Map();    // anfitrião: pid -> último sinal de vida
+let onlineSig = '';
+function onlineOf(id){ return id===myPid || (conns.has(id) && conns.get(id).open && Date.now()-(seen.get(id)||0) < 15000); }
+function cardPub(c){ return { t:c.t, a:c.a, y:c.y, k:c.k }; }
+function publicState(){
+  const rv = G.phase==='reveal' || G.phase==='over';
+  const cur = G.cur ? { slot:G.cur.slot, steals:G.cur.steals, result:G.cur.result, nameBonus:G.cur.nameBonus, n:G.cur.n,
+                        card: rv && G.cur.card ? cardPub(G.cur.card) : null } : null;
+  return { code:G.code, phase:G.phase, settings:G.settings, turn:G.turn, seq:G.seq, winner:G.winner, deckLeft:G.deck.length, cur,
+           players: G.players.map(p => ({ id:p.id, name:p.name, tokens:p.tokens, on:onlineOf(p.id), timeline:p.timeline.map(cardPub) })) };
+}
+function commit(){
+  G.seq++;
+  LS.set('hostSave', { G, at:Date.now() });
+  const s = publicState();
+  onlineSig = s.players.map(p => p.on?1:0).join('');
+  for(const c of conns.values()) if(c.open) try{ c.send({k:'state', s}); }catch(e){}
+  S = s; render();
+}
+function hostOpen(code){
+  if(!window.Peer){ ui.net='⚠️ Não consegui carregar a conexão (sem internet?)'; return renderSoon(); }
+  ui.net = 'Abrindo sala…';
+  const p = new Peer(PEER_PREFIX + code);
+  peer = p;
+  p.on('open', () => { ui.net='🟢 Sala online'; renderSoon(); });
+  p.on('connection', onHostConn);
+  p.on('disconnected', () => { if(p!==peer || p.destroyed) return; ui.net='Reconectando ao servidor…'; renderSoon(); setTimeout(() => { try{ if(!p.destroyed) p.reconnect(); }catch(e){} }, 1500); });
+  p.on('error', e => {
+    if(p!==peer) return;
+    if(e.type==='unavailable-id'){ ui.net='Liberando o código da sala… aguarde'; renderSoon(); try{ p.destroy(); }catch(x){} setTimeout(() => { if(role==='host') hostOpen(code); }, 4000); }
+    else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){ ui.net='⚠️ Problema de rede, tentando de novo…'; renderSoon(); }
+  });
+}
+function onHostConn(c){
+  c.on('data', d => {
+    if(!d || typeof d!=='object') return;
+    if(d.k==='hello'){
+      if(typeof d.pid!=='string' || !d.pid || d.pid.length>40 || d.pid===myPid) return;
+      const old = conns.get(d.pid); if(old && old!==c) try{ old.close(); }catch(e){}
+      c.pid = d.pid; conns.set(d.pid, c);
+    }
+    if(!c.pid) return;
+    seen.set(c.pid, Date.now());
+    if(d.k==='ping') return;
+    const err = handle(c.pid, d);
+    if(typeof err==='string') try{ c.send({k:'err', m:err}); }catch(e){}
+  });
+  c.on('close', () => { if(c.pid && conns.get(c.pid)===c){ conns.delete(c.pid); if(G) commit(); } });
+}
+function playerStart(){
+  if(!window.Peer){ ui.net='⚠️ Não consegui carregar a conexão (sem internet?)'; return render(); }
+  ui.net = 'Conectando…';
+  const p = new Peer(); peer = p;
+  p.on('open', () => pConnect());
+  p.on('disconnected', () => { if(p!==peer || p.destroyed) return; setTimeout(() => { try{ if(!p.destroyed) p.reconnect(); }catch(e){} }, 1500); });
+  p.on('error', e => {
+    if(p!==peer) return;
+    if(e.type==='peer-unavailable'){ ui.net='Sala '+joinCode+' não encontrada. O anfitrião está com o app aberto? Tentando…'; renderSoon(); }
+    else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){ ui.net='⚠️ Problema de rede, tentando…'; renderSoon(); }
+  });
+}
+function pConnect(){
+  if(!peer || peer.destroyed || role!=='player') return;
+  if(peer.disconnected){ try{ peer.reconnect(); }catch(e){} return; }
+  if(!peer.open) return;
+  try{ if(conn) conn.close(); }catch(e){}
+  const c = peer.connect(PEER_PREFIX + joinCode, { reliable:true });
+  conn = c; lastMsg = Date.now();
+  c.on('open', () => { if(conn!==c) return; ui.net=''; c.send({k:'hello', pid:myPid, name:myName}); });
+  c.on('data', d => {
+    if(conn!==c || !d) return;
+    lastMsg = Date.now();
+    if(d.k==='state'){ S = d.s; render(); }
+    else if(d.k==='err') toast(d.m);
+  });
+  c.on('close', () => { if(conn!==c) return; ui.net='Reconectando…'; renderSoon(); });
+}
+setInterval(() => {
+  if(role==='player'){
+    const open = conn && conn.open, stale = Date.now()-lastMsg;
+    if(open) try{ conn.send({k:'ping'}); }catch(e){}
+    if((open && stale>14000) || (!open && stale>6000)){ ui.net = S ? 'Reconectando…' : ui.net; pConnect(); renderSoon(); }
+  } else if(role==='host' && G){
+    for(const c of conns.values()) if(c.open) try{ c.send({k:'ping'}); }catch(e){}
+    const sig = G.players.map(p => onlineOf(p.id)?1:0).join('');
+    if(sig!==onlineSig) commit();
+  }
+}, 4000);
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState!=='visible') return;
+  keepAwake();
+  if(role==='player' && !(conn && conn.open)) pConnect();
+});
+function act(k, extra){
+  const msg = Object.assign({k}, extra||{});
+  if(role==='host'){ const err = handle(myPid, msg); if(typeof err==='string') toast(err); }
+  else if(conn && conn.open) conn.send(msg);
+  else toast('Sem conexão com a sala, tentando reconectar…');
+}
+
+/* =================== SOM =================== */
+const audioEl = new window.Audio(); audioEl.preload = 'auto';
+function setMeta(){ try{ if('mediaSession' in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title:'🎵 Música misteriosa', artist:'Hit na Linha'}); }catch(e){} }
+function jsonp(url){
+  return new Promise((res, rej) => {
+    const cb = 'dz' + uid().replace(/\W/g,''), s = document.createElement('script');
+    const t = setTimeout(() => { done(); rej(new Error('O Deezer não respondeu')); }, 9000);
+    function done(){ clearTimeout(t); try{ delete window[cb]; }catch(e){ window[cb]=undefined; } s.remove(); }
+    window[cb] = d => { done(); res(d); };
+    s.onerror = () => { done(); rej(new Error('Falha ao falar com o Deezer')); };
+    s.src = url + (url.includes('?')?'&':'?') + 'output=jsonp&callback=' + cb;
+    document.head.appendChild(s);
+  });
+}
+function firstArtist(a){ return String(a).split(/\s+(?:ft\.?|feat\.?)\s+|,\s+/i)[0]; }
+function queriesFor(c){ const a1 = firstArtist(c.a); return [`artist:"${c.a}" track:"${c.t}"`, `${c.t} ${c.a}`, `${c.t} ${a1}`]; }
+async function dzPreview(card){
+  for(const q of queriesFor(card)){
+    const d = await jsonp('https://api.deezer.com/search?limit=5&q=' + encodeURIComponent(q));
+    const hit = ((d && d.data) || []).find(x => x.preview);
+    if(hit) return hit.preview;
+  }
+  throw new Error('Prévia não encontrada no Deezer — troque a música');
+}
+const AU = {
+  mode: LS.get('audioMode','deezer'), ready:null, status:'', token:0, playing:false,
+  async prepare(card, auto){
+    const tk = ++this.token; this.ready = null; this.status = '🔎 Procurando a música…';
+    this.stop(); renderSoon();
+    try{
+      let r;
+      if(this.mode==='spotify') r = { uri: card.uri || await spResolve(card) };
+      else r = { url: await dzPreview(card) };
+      if(tk!==this.token) return;
+      this.ready = r;
+      if(r.url){ audioEl.src = r.url; audioEl.load(); }
+      this.status = '✅ Música pronta — toque ▶ Tocar'; renderSoon();
+      if(auto) this.play(true);
+    }catch(e){ if(tk!==this.token) return; this.status = '⚠️ ' + e.message; renderSoon(); }
+  },
+  async play(silent){
+    if(!this.ready){ if(!silent) toast(this.status || 'A música ainda não está pronta'); return; }
+    try{
+      if(this.ready.uri) await spPlay(this.ready.uri);
+      else { await audioEl.play(); setMeta(); }
+      this.playing = true; this.status = '🎵 Tocando…'; renderSoon();
+    }catch(e){
+      if(!silent) toast(e && e.name==='NotAllowedError' ? 'Toque ▶ Tocar de novo' : (e.message || 'Não consegui tocar'));
+    }
+  },
+  async pause(){
+    try{ audioEl.pause(); }catch(e){}
+    if(this.mode==='spotify' && SP.tok){ try{ await spApi('/me/player/pause', {method:'PUT'}); }catch(e){} }
+    this.playing = false; if(this.ready) this.status = '⏸ Pausado'; renderSoon();
+  },
+  stop(){
+    try{ audioEl.pause(); }catch(e){}
+    if(this.playing && this.mode==='spotify' && SP.tok) spApi('/me/player/pause', {method:'PUT'}).catch(()=>{});
+    this.playing = false;
+  }
+};
+
+/* =================== SPOTIFY (Premium, PKCE, toca no app do Spotify) =================== */
+const SP = { cid: LS.get('spCid',''), tok: LS.get('spTok',null), devices:[], dev: LS.get('spDev','') };
+const SCOPES = 'user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative';
+function b64url(buf){ let s=''; const b=new Uint8Array(buf); for(let i=0;i<b.length;i++) s+=String.fromCharCode(b[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+async function spLogin(){
+  if(!(window.crypto && crypto.subtle)){ toast('O login do Spotify precisa do site em HTTPS'); return; }
+  const ver = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  LS.set('spVer', ver);
+  const ch = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)));
+  const q = new URLSearchParams({ client_id:SP.cid, response_type:'code', redirect_uri:baseUrl(), code_challenge_method:'S256', code_challenge:ch, scope:SCOPES, state:'sp' });
+  location.href = 'https://accounts.spotify.com/authorize?' + q;
+}
+async function spToken(body){
+  const r = await fetch('https://accounts.spotify.com/api/token', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams(body) });
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok) throw new Error(j.error_description || j.error || 'Falha no login do Spotify');
+  SP.tok = { access:j.access_token, refresh:j.refresh_token || (SP.tok && SP.tok.refresh), exp:Date.now() + (j.expires_in||3600)*1000 };
+  LS.set('spTok', SP.tok); return SP.tok;
+}
+async function spAccess(force){
+  if(!SP.tok) throw new Error('Conecte o Spotify no lobby');
+  if(force || Date.now() > SP.tok.exp - 60000){
+    try{ await spToken({ grant_type:'refresh_token', refresh_token:SP.tok.refresh, client_id:SP.cid }); }
+    catch(e){ SP.tok=null; LS.del('spTok'); renderSoon(); throw new Error('Sessão do Spotify expirou — conecte de novo'); }
+  }
+  return SP.tok.access;
+}
+async function spApi(path, opt, retry){
+  opt = opt || {}; if(retry===undefined) retry = true;
+  const tk = await spAccess();
+  const r = await fetch('https://api.spotify.com/v1' + path, Object.assign({}, opt, { headers:{ Authorization:'Bearer '+tk, 'Content-Type':'application/json' } }));
+  if(r.status===401 && retry){ await spAccess(true); return spApi(path, opt, false); }
+  const txt = await r.text(); let j = null; try{ j = txt ? JSON.parse(txt) : null; }catch(e){}
+  if(!r.ok){ const e = new Error((j && j.error && (j.error.message || j.error)) || ('Erro do Spotify ' + r.status)); e.status = r.status; throw e; }
+  return j;
+}
+async function spLoadDevices(){ const j = await spApi('/me/player/devices'); SP.devices = (j && j.devices) || []; return SP.devices; }
+async function spPlay(uri){
+  let dev = SP.dev;
+  if(!dev){
+    await spLoadDevices();
+    const d = SP.devices.find(x => x.is_active) || SP.devices.find(x => x.type==='Smartphone') || SP.devices[0];
+    if(!d) throw new Error('Nenhum aparelho com Spotify. Abra o app do Spotify neste celular, dê play e pause em qualquer música e tente de novo.');
+    dev = d.id;
+  }
+  try{ await spApi('/me/player/play?device_id=' + encodeURIComponent(dev), { method:'PUT', body:JSON.stringify({ uris:[uri] }) }); }
+  catch(e){
+    if(e.status===404){ SP.dev=''; LS.del('spDev'); throw new Error('Aparelho do Spotify não encontrado. Abra o app do Spotify, dê play/pause em qualquer música e tente de novo.'); }
+    if(e.status===403) throw new Error('O Spotify recusou o comando (a conta precisa ser Premium).');
+    throw e;
+  }
+}
+async function spResolve(card){
+  const cache = LS.get('spCache', {}), key = card.t + '|' + card.a;
+  if(cache[key]) return cache[key];
+  for(const q of queriesFor(card).map(s => s.replace(/artist:"([^"]*)" track:"([^"]*)"/, 'track:"$2" artist:"$1"'))){
+    const j = await spApi('/search?type=track&limit=5&q=' + encodeURIComponent(q));
+    const it = j && j.tracks && j.tracks.items && j.tracks.items[0];
+    if(it){ cache[key] = it.uri; LS.set('spCache', cache); return it.uri; }
+  }
+  throw new Error('Música não encontrada no Spotify — troque a música');
+}
+async function spImport(url){
+  const m = String(url).match(/playlist[\/:]([A-Za-z0-9]{10,})/);
+  if(!m) throw new Error('Cole o link de uma playlist do Spotify');
+  const out = []; let off = 0;
+  for(let g=0; g<40; g++){
+    let j;
+    try{ j = await spApi(`/playlists/${m[1]}/items?limit=50&offset=${off}`); }
+    catch(e){ if(e.status===403 || e.status===404) throw new Error('Sem acesso: a playlist precisa ser sua (crie uma cópia na sua conta).'); throw e; }
+    for(const it of (j && j.items) || []){
+      const tr = it.track || it.item;
+      if(!tr || !tr.uri || tr.is_local || (tr.type && tr.type!=='track')) continue;
+      const y = parseInt((tr.album && tr.album.release_date) || '', 10);
+      if(!y) continue;
+      out.push({ t:tr.name, a:(tr.artists||[]).map(x => x.name).join(', '), y, uri:tr.uri });
+    }
+    if(!j || !j.next) break; off += 50;
+  }
+  if(!out.length) throw new Error('Nenhuma música encontrada nessa playlist');
+  CUSTOM = out; LS.set('spCustom', out); return out.length;
+}
+
+/* =================== TELAS =================== */
+function btn(a, label, cls, data, dis){
+  const ds = Object.entries(data||{}).map(([k,v]) => `data-${k}="${esc(v)}"`).join(' ');
+  return `<button class="btn ${cls||''}" data-a="${a}" ${ds} ${dis?'disabled':''}>${label}</button>`;
+}
+function hue(y){ return Math.round(((Math.max(1940, Math.min(2030, y)) - 1940) / 90) * 300); }
+function cardHtml(c, cls){
+  return `<div class="card ${cls||''}" style="--h:${hue(c.y)}"><div class="yr">${esc(c.y)}</div><div><div class="ti">${esc(c.t)}</div><div class="ar">${esc(c.a)}</div></div></div>`;
+}
+function slotLabel(cards, i){
+  const n = cards.length;
+  if(!n) return 'Aqui';
+  if(i===0) return `Antes de ${cards[0].y}`;
+  if(i===n) return `Depois de ${cards[n-1].y}`;
+  return `Entre ${cards[i-1].y} e ${cards[i].y}`;
+}
+function timeline(cards, o){
+  o = o || {}; const n = cards.length; let h = '<div>';
+  for(let i=0;i<=n;i++){
+    const m = o.marks && o.marks[i], dis = o.disabled && o.disabled.has(i);
+    if(o.mode && !dis){
+      const sel = o.sel===i;
+      h += `<button class="slot ${sel?'sel':''} ${m?'mark':''}" data-a="slot" data-slot="${i}">${sel?'👉 ':''}${esc(m ? m.join(' · ') : slotLabel(cards,i))}</button>`;
+    } else if(m){
+      h += `<div class="slot mark">${esc(m.join(' · '))}</div>`;
+    } else if(i>0 && i<n) h += '<div class="gap"></div>';
+    if(i<n) h += cardHtml(cards[i], o.hl && cards[i].k===o.hl ? 'win' : cards[i].ghost ? 'miss' : '');
+  }
+  return h + '</div>';
+}
+function nameOf(id){ const p = S.players.find(x => x.id===id); return p ? p.name : '?'; }
+function scoreboard(){
+  const act = S.players[S.turn];
+  return '<div class="score">' + S.players.map(p =>
+    `<div class="chip ${act && p.id===act.id && S.phase!=='over' ?'act':''}">${p.on?'':'💤 '}${esc(p.name)}${p.id===myPid?' (você)':''} · <b>${p.timeline.length}</b>/${S.settings.target} 🃏 · ${p.tokens}🪙</div>`).join('') + '</div>';
+}
+function markMap(cur, act){
+  const m = {}; const add = (s, l) => { (m[s] = m[s] || []).push(l); };
+  if(cur.slot!=null) add(cur.slot, '🎯 ' + act.name);
+  for(const [pid, s] of Object.entries(cur.steals || {})) add(s, '🪙 ' + nameOf(pid));
+  return m;
+}
+function rulesHtml(){
+  return `<details class="panel"><summary>Como jogar</summary><ol class="mut">
+<li>Todos entram na sala pelo celular e o anfitrião define a ordem da roda.</li>
+<li>Cada um começa com 1 carta revelada (música + ano).</li>
+<li>Na sua vez toca uma música misteriosa no celular do anfitrião. Escolha onde ela entra na sua linha do tempo: antes, entre ou depois das suas cartas.</li>
+<li>Acertou a posição? A carta é sua. Errou? Vai pro lixo. Ano igual ao vizinho vale dos dois lados.</li>
+<li>Depois que o jogador crava, quem tem fichas 🪙 pode <b>roubar</b> apostando em outra posição. Se o dono errar e você acertar, a carta vai pra sua linha.</li>
+<li>Falou nome e artista certos? O anfitrião te dá +1 ficha (máx. 5). Na sua vez, você pode gastar 1 ficha para pular a música.</li>
+<li>Quem chegar primeiro ao número de cartas combinado vence!</li></ol></details>`;
+}
+function qrData(text){
+  try{ if(!window.qrcode) return ''; const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createDataURL(8, 2); }catch(e){ return ''; }
+}
+
+function renderHome(){
+  const q = new URLSearchParams(location.search), code = (q.get('sala') || '').toUpperCase().slice(0,4);
+  const sv = LS.get('hostSave', null);
+  const canResume = sv && sv.G && sv.G.phase!=='over' && Date.now() - (sv.at||0) < 24*3600e3;
+  let h = `<h1 class="logo"><span>Hit na Linha</span></h1><p class="mut c" style="margin-top:0">Ouça, chute o ano e monte sua linha do tempo musical 🎶</p>`;
+  h += `<div class="panel"><input id="name" placeholder="Seu nome" maxlength="20" value="${esc(LS.get('name',''))}" autocomplete="nickname">
+<input id="code" placeholder="Código da sala" maxlength="4" value="${esc(code)}" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:6px;font-weight:900;text-align:center">
+${btn('join','Entrar na sala')}</div>`;
+  h += `<div class="panel">${btn('create','👑 Criar sala (sou o anfitrião)','sec')}${canResume ? btn('resume', '↩ Retomar sala ' + esc(sv.G.code), 'sec') : ''}</div>`;
+  h += rulesHtml();
+  return h;
+}
+function audioPanel(){
+  const sp = AU.mode==='spotify';
+  let h = `<div class="panel host"><h3>Som · toca só no seu celular</h3>
+<button class="opt ${!sp?'on':''}" data-a="mode" data-v="deezer"><span>${!sp?'🔘':'⚪'}</span><span><b>Deezer</b> — prévia de 30s, sem login</span></button>
+<button class="opt ${sp?'on':''}" data-a="mode" data-v="spotify"><span>${sp?'🔘':'⚪'}</span><span><b>Spotify Premium</b> — música inteira, toca no app do Spotify</span></button>`;
+  if(sp){
+    if(!SP.cid){
+      h += `<p class="mut">1) No painel do Spotify Developer, cadastre esta Redirect URI:</p><code>${esc(baseUrl())}</code><br>${btn('copyRedirect','Copiar URL','sec sm')}
+<p class="mut">2) Cole o Client ID do app:</p><input id="cid" placeholder="Client ID" autocomplete="off">${btn('spSaveCid','Salvar Client ID','sec')}`;
+    } else if(!SP.tok){
+      h += `<p class="mut">Client ID salvo. <button class="lnk" data-a="spResetCid">trocar</button></p>${btn('spLogin','🔑 Conectar Spotify','ok')}`;
+    } else {
+      h += `<p>✅ Spotify conectado <button class="lnk" data-a="spLogout">sair</button></p>
+<p class="mut">Deixe o app do Spotify aberto em segundo plano neste celular. Atenção: ele mostra o nome da música na tela de bloqueio, então deixe o celular virado ou longe dos olhos.</p>
+${btn('spDevices','🔍 Escolher aparelho','sec sm')}`;
+      if(SP.devices.length) h += SP.devices.map(d => `<button class="opt ${SP.dev===d.id?'on':''}" data-a="spDev" data-v="${esc(d.id)}"><span>${SP.dev===d.id?'🔘':'⚪'}</span><span>${esc(d.name)} <span class="mut">(${esc(d.type)})</span></span></button>`).join('');
+      h += `<p class="mut">Opcional: usar uma playlist sua como baralho (o ano vem do álbum, então remasterizações podem vir com ano errado).</p>
+<input id="pl" placeholder="Link da playlist do Spotify" autocomplete="off">${btn('spImport','Importar playlist','sec sm')}`;
+    }
+  }
+  h += `<div class="row">${btn('test','🔊 Testar som','sec sm')}${btn('play','▶','blue sm')}${btn('pause','⏸','sec sm')}</div><div class="mut">${esc(AU.status)}</div></div>`;
+  return h;
+}
+function renderLobby(){
+  const isHost = role==='host', url = joinUrl(S.code), st = S.settings;
+  let h = `<h1 class="logo"><span>Hit na Linha</span></h1>`;
+  h += `<div class="panel c"><div class="mut">Código da sala</div><div class="code">${esc(S.code)}</div>`;
+  if(isHost){ const qr = qrData(url); if(qr) h += `<img class="qr" src="${qr}" alt="QR Code da sala">`; h += `<div class="mut">Os amigos escaneiam o QR ou abrem o link</div>${btn('share','📤 Convidar amigos','blue')}`; }
+  h += `<div class="mut">${esc(ui.net)}</div></div>`;
+  h += `<div class="panel"><b>Roda (${S.players.length})</b>${isHost?'<div class="mut">Ordem dos turnos — ajuste com as setas</div>':''}`;
+  S.players.forEach((p, i) => {
+    h += `<div class="p"><span class="dot ${p.on?'':'off'}"></span><span class="mut">${i+1}.</span><span class="n">${esc(p.name)}${p.id===myPid?' (você)':''}</span>`;
+    if(isHost) h += `<button class="ib" data-a="move" data-id="${esc(p.id)}" data-d="-1" ${i===0?'disabled':''}>↑</button><button class="ib" data-a="move" data-id="${esc(p.id)}" data-d="1" ${i===S.players.length-1?'disabled':''}>↓</button>${p.id!==myPid?`<button class="ib" data-a="kick" data-id="${esc(p.id)}">✕</button>`:''}`;
+    h += `</div>`;
+  });
+  if(isHost) h += btn('shuffle','🎲 Sortear ordem','sec sm');
+  h += `</div>`;
+  if(isHost){
+    h += `<div class="panel host"><h3>Regras</h3>
+<div class="step"><span>Cartas para vencer</span><span class="row"><button class="ib" data-a="set" data-key="target" data-d="-1">−</button><b>${st.target}</b><button class="ib" data-a="set" data-key="target" data-d="1">+</button></span></div>
+<div class="step"><span>Fichas iniciais 🪙</span><span class="row"><button class="ib" data-a="set" data-key="tokens" data-d="-1">−</button><b>${st.tokens}</b><button class="ib" data-a="set" data-key="tokens" data-d="1">+</button></span></div>
+<div class="mut">Baralho</div>
+<button class="opt ${st.deck==='padrao'?'on':''}" data-a="set" data-key="deck" data-v="padrao"><span>${st.deck==='padrao'?'🔘':'⚪'}</span><span>Padrão — ${DECK.length} músicas nacionais e internacionais</span></button>
+${CUSTOM.length ? `<button class="opt ${st.deck==='custom'?'on':''}" data-a="set" data-key="deck" data-v="custom"><span>${st.deck==='custom'?'🔘':'⚪'}</span><span>Minha playlist — ${CUSTOM.length} músicas</span></button>
+<button class="opt ${st.deck==='mix'?'on':''}" data-a="set" data-key="deck" data-v="mix"><span>${st.deck==='mix'?'🔘':'⚪'}</span><span>Misturar as duas</span></button>` : ''}</div>`;
+    h += audioPanel();
+    h += rulesHtml();
+    return { h, bar: btn('start', `▶ Começar com ${S.players.length} jogador${S.players.length>1?'es':''}`, 'ok') };
+  }
+  h += `<div class="panel c">Aguardando o anfitrião começar… 🎶</div>` + rulesHtml();
+  return { h, bar: '' };
+}
+function hostPanel(act){
+  if(role!=='host') return '';
+  const ph = S.phase, cur = S.cur || {};
+  let h = `<div class="panel host"><h3>Anfitrião</h3><div class="mut">${esc(AU.status)}</div><div class="row">${btn('play','▶ Tocar','blue sm')}${btn('pause','⏸ Pausar','sec sm')}${ph==='turn'?btn('swap','🔁 Trocar música','sec sm'):''}</div>`;
+  if(ph==='reveal' && !cur.nameBonus) h += btn('bonus', `🎤 ${esc(act.name)} acertou nome e artista (+1 🪙)`, 'sec');
+  if(ph==='turn' || ph==='steal') h += `<div class="row">${btn('skipTurn','⏭ Pular vez de ' + esc(act.name),'sec sm')}${act.id!==myPid?btn('kick','Remover ' + esc(act.name),'sec sm',{id:act.id}):''}</div>`;
+  return h + `</div>`;
+}
+function renderGame(){
+  const me = S.players.find(p => p.id===myPid), act = S.players[S.turn], cur = S.cur || {};
+  if(!act) return { h:'<div class="spin"></div>', bar:'' };
+  const isAct = !!me && me.id===act.id, tl = act.timeline;
+  let banner = '', sub = '', body = '', bar = '', mys = `<div class="mys"><div>🎵</div></div>`;
+  if(S.phase==='turn'){
+    if(isAct){
+      banner = '🎧 Sua vez!'; sub = 'Ouça a música e toque onde ela entra na sua linha do tempo.';
+      body = timeline(tl, { mode:'pick', sel:ui.sel });
+      bar = ui.sel!=null ? btn('confirmPlace','Cravar aqui ✔','ok') : `<div class="mut c">Escolha uma posição na sua linha</div>`;
+      if(me.tokens>0) bar += btn('skip','Pular esta música (−1 🪙)','sec');
+    } else {
+      banner = `🎧 Vez de ${esc(act.name)}`; sub = 'Ouça junto. Depois que ele cravar, quem tem fichas pode roubar.';
+      body = `<div class="mut">Linha do tempo de ${esc(act.name)}</div>` + timeline(tl, {});
+    }
+  } else if(S.phase==='steal'){
+    const marks = markMap(cur, act);
+    const canSteal = !!me && !isAct && me.tokens>0 && cur.steals[me.id]==null;
+    if(isAct){ banner = '⏳ Cravado!'; sub = 'Os outros podem tentar roubar. Aguarde a revelação.'; }
+    else if(canSteal){ banner = '🪙 Quer roubar?'; sub = `Se achar que ${esc(act.name)} errou, escolha outra posição (custa 1 ficha).`; }
+    else { banner = `${esc(act.name)} cravou!`; sub = 'Aguardando a revelação…'; }
+    const disabled = new Set([cur.slot].concat(Object.values(cur.steals || {})));
+    body = `<div class="mut">Linha do tempo de ${esc(act.name)}</div>` + timeline(tl, { mode:canSteal?'pick':null, sel:ui.sel, marks, disabled });
+    if(canSteal) bar = ui.sel!=null ? btn('confirmSteal','Roubar aqui (−1 🪙)','gold') : `<div class="mut c">Toque numa posição livre para roubar, ou só espere</div>`;
+    if(role==='host') bar += btn('reveal','👁 Revelar','blue');
+  } else if(S.phase==='reveal'){
+    const r = cur.result || {}, c = cur.card;
+    mys = c ? cardHtml(c, 'big') : '';
+    if(r.how==='acertou'){ banner = `✅ ${esc(act.name)} acertou!`; body = timeline(tl, { hl:c && c.k }); }
+    else {
+      banner = r.how==='roubou' ? `🪙 ${esc(nameOf(r.winner))} roubou a carta!` : `❌ ${esc(act.name)} errou`;
+      sub = r.how==='roubou' ? 'A carta foi para a linha de quem roubou.' : 'Carta descartada. Lugar certo marcado abaixo:';
+      const copy = tl.slice(); if(c) insertSorted(copy, Object.assign({}, c, { ghost:true }));
+      body = `<div class="mut">Linha do tempo de ${esc(act.name)}</div>` + timeline(copy, {});
+    }
+    if(role==='host') bar = btn('next','Próxima vez →','ok');
+    else bar = `<div class="mut c">Aguardando o anfitrião…</div>`;
+  }
+  let h = scoreboard() + `<div class="banner">${banner}</div>${sub?`<div class="sub">${sub}</div>`:''}${mys}`;
+  h += hostPanel(act);
+  if(ui.mine && me && !isAct){
+    h += `<div class="panel"><b>Minha linha do tempo</b> <button class="lnk" data-a="mine">fechar</button>${timeline(me.timeline, {})}</div>`;
+  }
+  h += body;
+  if(me && !isAct && !ui.mine) h += btn('mine', `Ver minha linha (${me.timeline.length})`, 'sec');
+  if(!me) h += `<p class="mut c">Você está assistindo (entrou depois do início).</p>`;
+  h += btn('leave', 'Sair', 'sec sm');
+  return { h, bar };
+}
+function renderOver(){
+  const w = S.players.find(p => p.id===S.winner);
+  let h = scoreboard() + `<div class="res">🏆 ${w ? esc(w.name) + ' venceu!' : 'Fim de jogo'}</div>`;
+  if(S.cur && S.cur.card) h += `<div class="mut c">Última música</div>` + cardHtml(S.cur.card, 'big');
+  const sorted = S.players.slice().sort((a,b) => b.timeline.length - a.timeline.length);
+  for(const p of sorted) h += `<details class="panel" ${p.id===S.winner?'open':''}><summary>${esc(p.name)} — ${p.timeline.length} cartas</summary>${timeline(p.timeline, {})}</details>`;
+  h += btn('leave', 'Sair', 'sec sm');
+  return { h, bar: role==='host' ? btn('lobby','🔁 Nova partida (mesma turma)','ok') : '' };
+}
+function render(){
+  // preserva o que está sendo digitado
+  const saved = {}; let focus = null;
+  $app.querySelectorAll('input[id]').forEach(i => { saved[i.id] = i.value; });
+  if(document.activeElement && document.activeElement.id) focus = document.activeElement.id;
+  let out;
+  if(!role) out = { h:renderHome(), bar:'' };
+  else if(!S) out = { h:`<div class="spin"></div><p class="c">${esc(ui.net || 'Conectando…')}</p>${btn('leave','Cancelar','sec')}`, bar:'' };
+  else {
+    const k = S.phase + '|' + S.turn + '|' + (S.cur ? S.cur.n : '');
+    if(k!==ui.key){ ui.key = k; ui.sel = null; }
+    out = S.phase==='lobby' ? renderLobby() : S.phase==='over' ? renderOver() : renderGame();
+    if(role==='player' && ui.net && S.phase!=='lobby') out.h = `<div class="mut c">⚠️ ${esc(ui.net)}</div>` + out.h;
+  }
+  $app.innerHTML = out.h + (out.bar ? `<div class="bar"><div class="in">${out.bar}</div></div>` : '');
+  for(const id in saved){ const el = document.getElementById(id); if(el && saved[id]) el.value = saved[id]; }
+  if(focus){ const el = document.getElementById(focus); if(el) try{ el.focus(); }catch(e){} }
+}
+
+/* =================== AÇÕES =================== */
+function val(id){ const el = document.getElementById(id); return el ? el.value.trim() : ''; }
+function leaveAll(){
+  try{ if(peer) peer.destroy(); }catch(e){}
+  peer = null; conn = null; conns.clear(); AU.stop();
+  role = null; S = null; G = null; ui.net = ''; ui.mine = false;
+  history.replaceState(null, '', baseUrl());
+  render();
+}
+function resumeHost(){
+  const sv = LS.get('hostSave', null); if(!sv || !sv.G) return render();
+  G = sv.G; role = 'host'; hostOpen(G.code); S = publicState(); render(); keepAwake();
+  if(G.phase==='turn' && G.cur && G.cur.card) AU.prepare(G.cur.card, false);
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if(!b || b.disabled) return;
+  const a = b.dataset.a;
+  switch(a){
+    case 'join': {
+      const name = val('name'), code = val('code').toUpperCase();
+      if(!name) return toast('Digite seu nome');
+      if(!/^[A-Z]{4}$/.test(code)) return toast('O código tem 4 letras');
+      LS.set('name', name); myName = name; joinCode = code; role = 'player'; S = null;
+      playerStart(); keepAwake(); return render();
+    }
+    case 'create': {
+      const name = val('name'); if(!name) return toast('Digite seu nome primeiro');
+      LS.set('name', name); role = 'host'; newGame(genCode(), name); hostOpen(G.code); commit(); keepAwake(); return;
+    }
+    case 'resume': return resumeHost();
+    case 'leave':
+      if(role==='host' && !confirm('Encerrar a sala para todos?')) return;
+      if(role==='host') LS.del('hostSave');
+      return leaveAll();
+    case 'share': {
+      const url = joinUrl(S.code);
+      try{ if(navigator.share){ await navigator.share({ title:'Hit na Linha', text:`Bora jogar! Sala ${S.code}`, url }); return; } }catch(x){ return; }
+      try{ await navigator.clipboard.writeText(url); toast('Link copiado!'); }catch(x){ prompt('Copie o link:', url); }
+      return;
+    }
+    case 'copyRedirect': try{ await navigator.clipboard.writeText(baseUrl()); toast('URL copiada'); }catch(x){ prompt('Copie:', baseUrl()); } return;
+    case 'slot': ui.sel = +b.dataset.slot; return render();
+    case 'confirmPlace': if(ui.sel!=null) act('place', { slot:ui.sel }); return;
+    case 'confirmSteal': if(ui.sel!=null) act('steal', { slot:ui.sel }); return;
+    case 'mine': ui.mine = !ui.mine; return render();
+    case 'move': return act('move', { id:b.dataset.id, d:+b.dataset.d });
+    case 'kick': if(confirm('Remover este jogador?')) act('kick', { id:b.dataset.id }); return;
+    case 'set': return act('set', { key:b.dataset.key, d:+(b.dataset.d||0), v:b.dataset.v });
+    case 'start': case 'reveal': case 'bonus': case 'next': case 'swap': case 'skip': case 'shuffle': case 'lobby': case 'skipTurn':
+      return act(a);
+    case 'play': return AU.play(false);
+    case 'pause': return AU.pause();
+    case 'test': { const c = DECK[Math.floor(Math.random()*DECK.length)]; await AU.prepare(c, true); return; }
+    case 'mode': AU.mode = b.dataset.v; LS.set('audioMode', AU.mode); AU.stop(); AU.ready = null; AU.status = '';
+      if(G && G.phase==='turn' && G.cur && G.cur.card) AU.prepare(G.cur.card, false);
+      return render();
+    case 'spSaveCid': { const v = val('cid'); if(!/^[a-f0-9]{32}$/i.test(v)) return toast('Client ID inválido (32 caracteres)'); SP.cid = v; LS.set('spCid', v); return render(); }
+    case 'spResetCid': SP.cid = ''; LS.del('spCid'); SP.tok = null; LS.del('spTok'); return render();
+    case 'spLogin': if(G) LS.set('hostSave', { G, at:Date.now() }); return spLogin();
+    case 'spLogout': SP.tok = null; LS.del('spTok'); SP.devices = []; return render();
+    case 'spDevices': try{ const d = await spLoadDevices(); if(!d.length) toast('Nenhum aparelho. Abra o app do Spotify e dê play em algo.'); }catch(x){ toast(x.message); } return render();
+    case 'spDev': SP.dev = b.dataset.v; LS.set('spDev', SP.dev); return render();
+    case 'spImport': {
+      try{ toast('Importando…'); const n = await spImport(val('pl')); toast(`${n} músicas importadas!`); if(G) act('set', { key:'deck', v:'custom' }); }
+      catch(x){ toast(x.message); }
+      return render();
+    }
+  }
+});
+
+/* =================== INÍCIO =================== */
+(async function boot(){
+  const q = new URLSearchParams(location.search);
+  if(q.get('state')==='sp' && (q.get('code') || q.get('error'))){
+    history.replaceState(null, '', baseUrl());
+    let msg = 'Login do Spotify cancelado';
+    if(q.get('code')){
+      try{ await spExchange(q.get('code')); AU.mode = 'spotify'; LS.set('audioMode','spotify'); msg = 'Spotify conectado ✅'; }
+      catch(e){ msg = '⚠️ ' + e.message; }
+    }
+    setTimeout(() => toast(msg), 300);
+    const sv = LS.get('hostSave', null);
+    if(sv && sv.G) return resumeHost();
+  }
+  render();
+})();
+async function spExchange(code){
+  return spToken({ grant_type:'authorization_code', code, redirect_uri:baseUrl(), client_id:SP.cid, code_verifier:LS.get('spVer','') });
+}
+</script>
+</body>
+</html>
